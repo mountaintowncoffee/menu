@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<!--
+ ===== 版本紀錄（最新在最上面）=====
+ 檔名：index.html（客人菜單）　｜　放在 GitHub Pages：menu　｜　後端：Supabase 雲端小程式 menu
+ 2026-12-01-01  18:30  新建：取代 Canva 菜單。分類切換、品項與冷熱價格、豆子零售價、分類警語、Sold Out、店內規則與 Wi-Fi；
+                       每 30 秒自動更新（Sold Out 很快同步）。品項與價格在後台「菜單管理」改，不用改這個檔案。
+ 時間為 Claude 交付檔案的台灣時間。
+ ====================================
+ 這個檔案是公開的：不放員工姓名、薪資、營業額等資料；菜單內容由後端提供。
+-->
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>貓燙黎明｜菜單 Menu</title>
+<meta name="theme-color" content="#2B2926">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#2B2926; --bg:#EFECE7; --card:#FFFFFF; --muted:#6B645B; --line:#D8D2C9; --soft:#E3DED7; --wood:#8A5A3B; --warn:#A8492A; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; scroll-padding-top:64px; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:'Noto Sans TC',-apple-system,BlinkMacSystemFont,'PingFang TC',sans-serif; font-size:15px; line-height:1.5; -webkit-text-size-adjust:100%; }
+  .wrap { max-width:640px; margin:0 auto; }
+  header { background:var(--ink); color:var(--bg); padding:28px 20px 18px; }
+  header .eyebrow { font-size:12px; letter-spacing:.2em; color:#C9C2B8; }
+  header h1 { margin:4px 0 8px; font-family:'Noto Serif TC',serif; font-size:28px; font-weight:700; }
+  header ul { margin:0; padding:0; list-style:none; font-size:12px; color:#C9C2B8; line-height:1.8; }
+  nav { position:sticky; top:0; z-index:5; background:var(--bg); border-bottom:1px solid var(--line); }
+  nav .chips { display:flex; gap:8px; padding:10px 16px; overflow-x:auto; scrollbar-width:none; }
+  nav .chips::-webkit-scrollbar { display:none; }
+  nav a { flex:none; padding:9px 14px; border-radius:999px; border:1px solid #B9B1A6; color:var(--ink); text-decoration:none; font-size:14px; white-space:nowrap; }
+  nav a.on { background:var(--ink); border-color:var(--ink); color:var(--bg); }
+  main { padding:4px 16px 24px; }
+  section { padding-top:18px; }
+  h2 { margin:0 0 4px; font-family:'Noto Serif TC',serif; font-size:21px; font-weight:700; display:flex; align-items:baseline; gap:8px; flex-wrap:wrap; }
+  h2 small { font-family:'Noto Sans TC',sans-serif; font-size:12px; font-weight:400; color:var(--muted); letter-spacing:.12em; }
+  .notice { margin:6px 0 4px; padding:8px 12px; border-radius:8px; background:#F6E9E3; color:var(--warn); font-size:13px; font-weight:500; }
+  .list { display:flex; flex-direction:column; gap:10px; margin-top:10px; }
+  .item { background:var(--card); border-radius:12px; padding:13px 14px; display:flex; flex-direction:column; gap:4px; }
+  .item.out { background:var(--soft); color:var(--muted); }
+  .name { font-size:16px; font-weight:700; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .en { font-size:12px; color:var(--muted); font-weight:400; }
+  .badge { font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; background:var(--muted); color:#fff; letter-spacing:.04em; }
+  .desc { font-size:13px; color:#5A5148; }
+  .desc.en2 { font-size:12px; color:var(--muted); }
+  .item.out .desc { color:var(--muted); }
+  .prices { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; font-size:14px; margin-top:2px; }
+  .retail { color:var(--wood); }
+  .grid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; margin-top:10px; }
+  footer { padding:8px 16px 40px; font-size:12px; color:var(--muted); line-height:1.8; }
+  .state { padding:48px 20px; text-align:center; color:var(--muted); }
+  .state button { margin-top:12px; font:inherit; padding:10px 18px; border-radius:10px; border:1px solid #B9B1A6; background:#fff; color:var(--ink); }
+  @media (min-width:600px) { .grid { grid-template-columns:repeat(3, minmax(0,1fr)); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">MOUNTAINTOWN LIMING</div>
+    <h1>貓燙黎明</h1>
+    <ul id="rules"></ul>
+  </header>
+  <nav aria-label="菜單分類"><div class="chips" id="chips"></div></nav>
+  <main id="main"><div class="state">菜單載入中…</div></main>
+  <footer id="foot"></footer>
+</div>
+<script>
+var API = 'https://bgzmfkcxnlrdtbwgjcpv.supabase.co/functions/v1/menu';
+var lastStamp = null;
+
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function money(n) { return '$' + Number(n).toLocaleString('en-US'); }
+
+function load(first) {
+  return fetch(API, { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+    if (!d.ok) throw new Error(d.error || '讀取失敗');
+    var stamp = JSON.stringify(d.categories) + JSON.stringify(d.settings);
+    if (stamp !== lastStamp) { lastStamp = stamp; render(d); }
+  }).catch(function () {
+    if (first) document.getElementById('main').innerHTML = '<div class="state">菜單暫時讀不到，請稍後再試<br><button onclick="location.reload()">重新整理</button></div>';
+  });
+}
+
+function itemHtml(it, compact) {
+  var cup = it.variants.filter(function (v) { return !v.is_retail; });
+  var retail = it.variants.filter(function (v) { return v.is_retail; });
+  var cupTxt = cup.map(function (v) { return (v.name === '單一' ? '' : esc(v.name) + ' ') + money(v.price); }).join('・');
+  var retailTxt = retail.map(function (v) { return esc(v.name) + ' ' + money(v.price); }).join('・');
+  var h = '<div class="item' + (it.sold_out ? ' out' : '') + '">';
+  h += '<div class="name">' + esc(it.name_zh) + (it.name_en && !compact ? ' <span class="en">' + esc(it.name_en) + '</span>' : '') +
+       (it.sold_out ? ' <span class="badge">Sold Out</span>' : '') + '</div>';
+  if (compact && it.name_en) h += '<div class="desc en2">' + esc(it.name_en) + '</div>';
+  if (it.desc_zh) h += '<div class="desc">' + esc(it.desc_zh) + '</div>';
+  if (it.desc_en) h += '<div class="desc en2">' + esc(it.desc_en) + '</div>';
+  h += '<div class="prices"><span>' + cupTxt + '</span>' + (retailTxt ? '<span class="retail">' + retailTxt + '</span>' : '') + '</div>';
+  return h + '</div>';
+}
+
+function render(d) {
+  var s = d.settings || {};
+  document.getElementById('rules').innerHTML = String(s.rules || '').split('\n').filter(Boolean).map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('');
+  document.getElementById('foot').innerHTML = (s.wifi_name ? 'Wi-Fi：' + esc(s.wifi_name) + '<br>Password：' + esc(s.wifi_password || '') : '');
+  var cats = d.categories.filter(function (c) { return c.items.length; });
+  document.getElementById('chips').innerHTML = cats.map(function (c, i) {
+    return '<a href="#c' + i + '" data-i="' + i + '"' + (i === 0 ? ' class="on"' : '') + '>' + esc(c.name_zh) + '</a>';
+  }).join('');
+  document.getElementById('main').innerHTML = cats.map(function (c, i) {
+    var sweets = c.items.every(function (it) { return it.variants.length === 1 && it.variants[0].name === '單一' && !it.desc_zh; });
+    return '<section id="c' + i + '"><h2>' + esc(c.name_zh) + (c.name_en ? ' <small>' + esc(c.name_en) + '</small>' : '') + '</h2>' +
+      (c.notice ? '<div class="notice">' + esc(c.notice) + '</div>' : '') +
+      '<div class="' + (sweets ? 'grid' : 'list') + '">' + c.items.map(function (it) { return itemHtml(it, sweets); }).join('') + '</div></section>';
+  }).join('');
+  watchChips();
+}
+
+// 捲動時標示目前分類
+var io = null;
+function watchChips() {
+  if (io) io.disconnect();
+  if (!('IntersectionObserver' in window)) return;
+  io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      if (!e.isIntersecting) return;
+      var id = e.target.id.slice(1);
+      document.querySelectorAll('nav a').forEach(function (a) {
+        var on = a.getAttribute('data-i') === id; a.classList.toggle('on', on);
+        if (on && a.scrollIntoView) a.parentNode.scrollTo({ left: a.offsetLeft - 16, behavior: 'smooth' });
+      });
+    });
+  }, { rootMargin: '-70px 0px -70% 0px' });
+  document.querySelectorAll('main section').forEach(function (sec) { io.observe(sec); });
+}
+
+load(true);
+setInterval(function () { if (!document.hidden) load(false); }, 30000);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) load(false); });
+</script>
+</body>
+</html>
