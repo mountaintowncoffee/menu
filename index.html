@@ -2,6 +2,8 @@
 <!--
  ===== 版本紀錄（最新在最上面）=====
  檔名：index.html（客人菜單）　｜　放在 GitHub Pages：menu　｜　後端：Supabase 雲端小程式 menu
+ 2026-12-15-02  日文、韓文：右上角改成「中文／EN／日本語／한국어」。日韓的品名、說明、分類、警語、店規由後台自動翻譯（中文改過、還沒翻好前先顯示英文）；
+                       熱／冰→ホット／アイス、핫／아이스；豆子規格、濾掛也翻；載入中、錯誤訊息四種語言；日韓字型 Noto Serif JP／KR。
  2026-12-15-01  05:40  中英文分開：右上角「中文／EN」切換（第一次依手機語言、之後記住客人的選擇）。中文版只顯示中文、英文版只顯示英文
                        （分類、品名、說明、規則、酒精警語；熱／冰→Hot／Iced、豆子規格→beans）。英文欄位空白時英文版顯示中文。
  2026-12-05-02  03:35  店內規則字由 9 改為 10。
@@ -22,7 +24,7 @@
 <meta name="theme-color" content="#B2947D">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,700;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700&family=Noto+Serif+JP:wght@400;600;700&family=Noto+Serif+KR:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,700;1,400&display=swap" rel="stylesheet">
 <style>
   :root { --ink:#2B2926; --sub:#3A3029; --en:#4A3E34; --rust:#8E4526; --rust-line:#6E3219; --card:rgba(246,238,228,.78); }
   * { box-sizing:border-box; }
@@ -66,12 +68,19 @@
   html[lang=en] .desc { font-family:'Cormorant Garamond', serif; font-size:15px; }
   html[lang=en] .cat-h h2, html[lang=en] nav { font-family:'Cormorant Garamond', serif; letter-spacing:.14em; }
   html[lang=en] .rules, html[lang=en] .notice { font-family:'Cormorant Garamond', serif; font-size:13px; line-height:1.7; letter-spacing:.02em; }
+  html[lang=ja] body { font-family:'Noto Serif JP', serif; }
+  html[lang=ko] body { font-family:'Noto Serif KR', serif; }
+  html[lang=ja] .rules, html[lang=ko] .rules, html[lang=ja] .notice, html[lang=ko] .notice { font-size:11px; line-height:1.8; letter-spacing:.02em; }
+  html[lang=ja] .cat-h h2, html[lang=ko] .cat-h h2 { letter-spacing:.16em; }
+  html[lang=ja] nav, html[lang=ko] nav { letter-spacing:.06em; }
+  html[lang=ja] article h3, html[lang=ko] article h3 { letter-spacing:.03em; }
+  @media (max-width:380px) { .langs button { padding:6px 8px; font-size:11px; } }
   .msg { text-align:center; padding:60px 24px; font-size:14px; color:var(--sub); }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="langs" role="group" aria-label="語言 Language"><button data-l="zh">中文</button><button data-l="en">EN</button></div>
+  <div class="langs" role="group" aria-label="語言 Language"><button data-l="zh">中文</button><button data-l="en">EN</button><button data-l="ja" lang="ja">日本語</button><button data-l="ko" lang="ko">한국어</button></div>
   <header>
     <img src="assets/logo-cat.svg" alt="貓燙黎明">
     <h1>Mountaintown Coffee Roasters</h1>
@@ -88,49 +97,65 @@ var lastKey = '';
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function zhDesc(s) { return String(s || '').replace(/\s*\/\s*/g, '・'); }
 // ---------- 語言：第一次依手機語言，之後記住客人的選擇 ----------
-var LKEY = 'mt_menu_lang', lang = 'zh', lastData = null;
+var LKEY = 'mt_menu_lang', lang = 'zh', lastData = null, LANGS = ['zh', 'en', 'ja', 'ko'];
+var T = {
+  zh: { html: 'zh-Hant', title: '貓燙黎明｜菜單', loading: '菜單載入中…', error: '菜單暫時無法載入，請稍後再試或洽櫃檯。', nav: '分類' },
+  en: { html: 'en', title: 'Mountaintown Liming | Menu', loading: 'Loading menu…', error: 'The menu can\'t be loaded right now. Please try again or ask our staff.', nav: 'Categories' },
+  ja: { html: 'ja', title: 'Mountaintown Liming｜メニュー', loading: 'メニューを読み込み中…', error: 'メニューを読み込めませんでした。しばらくしてから再度お試しいただくか、スタッフにお声がけください。', nav: 'カテゴリー' },
+  ko: { html: 'ko', title: 'Mountaintown Liming | 메뉴', loading: '메뉴를 불러오는 중…', error: '지금은 메뉴를 불러올 수 없습니다. 잠시 후 다시 시도하시거나 직원에게 문의해 주세요.', nav: '카테고리' }
+};
 try { lang = localStorage.getItem(LKEY) || ''; } catch (e) {}
-if (lang !== 'zh' && lang !== 'en') lang = /^zh/i.test(navigator.language || '') ? 'zh' : 'en';
+if (LANGS.indexOf(lang) < 0) {
+  var nl = (navigator.language || '').toLowerCase();
+  lang = /^zh/.test(nl) ? 'zh' : /^ja/.test(nl) ? 'ja' : /^ko/.test(nl) ? 'ko' : 'en';
+}
 function setLang(l) {
   lang = l; try { localStorage.setItem(LKEY, l); } catch (e) {}
-  document.documentElement.lang = l === 'en' ? 'en' : 'zh-Hant';
-  document.title = l === 'en' ? 'Mountaintown Liming | Menu' : '貓燙黎明｜菜單';
+  document.documentElement.lang = T[l].html;
+  document.title = T[l].title;
   [].forEach.call(document.querySelectorAll('.langs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-l') === l); b.setAttribute('aria-pressed', b.getAttribute('data-l') === l); });
   if (lastData) { lastKey = ''; render(lastData); }
-  else document.getElementById('menu').innerHTML = '<div class="msg">' + (l === 'en' ? 'Loading menu…' : '菜單載入中…') + '</div>';
+  else document.getElementById('menu').innerHTML = '<div class="msg">' + T[l].loading + '</div>';
 }
 [].forEach.call(document.querySelectorAll('.langs button'), function (b) { b.onclick = function () { setLang(b.getAttribute('data-l')); }; });
-// 規格的英文（熱、冰、100g 豆、濾掛 10 包…）
+// 規格的外文（熱、冰、100g 豆、濾掛 10 包…）
+var VW = { en: ['Hot', 'Iced', 'g beans', 'Drip bags ×'], ja: ['ホット', 'アイス', 'g 豆', 'ドリップバッグ ×'], ko: ['핫', '아이스', 'g 원두', '드립백 ×'] };
 function vName(n) {
-  if (lang !== 'en') return n;
-  if (n === '熱') return 'Hot';
-  if (n === '冰') return 'Iced';
-  var m = /^(\d+)\s*g\s*豆$/.exec(n); if (m) return m[1] + 'g beans';
-  m = /^濾掛\s*(\d+)\s*包$/.exec(n); if (m) return 'Drip bags ×' + m[1];
+  var w = VW[lang]; if (!w) return n;
+  if (n === '熱') return w[0];
+  if (n === '冰') return w[1];
+  var m = /^(\d+)\s*g\s*豆$/.exec(n); if (m) return m[1] + w[2];
+  m = /^濾掛\s*(\d+)\s*包$/.exec(n); if (m) return w[3] + m[1];
   return n;
 }
 function priceText(vs) {
   return (vs || []).map(function (v) { return v.name === '單一' ? String(v.price) : vName(v.name) + ' ' + v.price; }).join('　');
 }
+// 取某語言的文字：日韓沒有（或還沒翻好）→ 英文 → 中文
+function pick(o, f, zh, en) {
+  if (lang === 'zh') return zh;
+  if (lang !== 'en') { var t = o && o.tr && o.tr[lang] && o.tr[lang][f]; if (t) return t; }
+  return en || zh;
+}
 function render(d) {
   lastData = d;
-  var key = lang + JSON.stringify(d.categories) + JSON.stringify(d.settings);
+  var key = lang + JSON.stringify(d.categories) + JSON.stringify(d.settings) + JSON.stringify(d.tr_settings || null);
   if (key === lastKey) return; lastKey = key;
-  var en = lang === 'en', st = d.settings || {};
-  var rules = ((en && st.rules_en) || st.rules || '').split('\n').filter(function (x) { return x.trim(); });
+  var st = d.settings || {};
+  var rules = String(pick({ tr: d.tr_settings }, 'rules', st.rules, st.rules_en) || '').split('\n').filter(function (x) { return x.trim(); });
   document.getElementById('rules').innerHTML = rules.map(esc).join('<br>');
   var cats = (d.categories || []).filter(function (c) { return c.items && c.items.length; });
-  var cname = function (c) { return en ? (c.name_en || c.name_zh) : c.name_zh; };
-  document.getElementById('nav').setAttribute('aria-label', en ? 'Categories' : '分類');
+  var cname = function (c) { return pick(c, 'name', c.name_zh, c.name_en); };
+  document.getElementById('nav').setAttribute('aria-label', T[lang].nav);
   document.getElementById('nav').innerHTML = cats.map(function (c, i) { return '<a href="#c' + (i + 1) + '"' + (i === 0 ? ' class="on"' : '') + '>' + esc(cname(c)) + '</a>'; }).join('');
   var n = 0;
   document.getElementById('menu').innerHTML = cats.map(function (c, i) {
-    var notice = en ? (c.notice_en || c.notice) : c.notice;
+    var notice = pick(c, 'notice', c.notice, c.notice_en);
     return '<section id="c' + (i + 1) + '"><div class="cat-h' + (notice ? ' has-notice' : '') + '"><i></i><h2>' + esc(cname(c)) + '</h2><i></i></div>' +
       (notice ? '<p class="notice">' + esc(notice) + '</p>' : '') +
       '<div class="cards">' + c.items.map(function (it) {
         n++;
-        var name = en ? (it.name_en || it.name_zh) : it.name_zh, desc = en ? it.desc_en : it.desc_zh;
+        var name = pick(it, 'name', it.name_zh, it.name_en), desc = lang === 'zh' ? it.desc_zh : pick(it, 'desc', '', it.desc_en);   // 外文版沒有說明就不顯示中文說明
         return '<article' + (it.sold_out ? ' class="out"' : '') + '><div class="top"><span class="no">No. ' + (n < 10 ? '0' : '') + n + '</span>' +
           (it.sold_out ? '<span class="sold">SOLD OUT</span>' : '') + '</div><h3>' + esc(name) + '</h3>' +
           (desc ? '<div class="desc">' + esc(zhDesc(desc)) + '</div>' : '') +
@@ -160,7 +185,7 @@ function load() {
     if (!d.ok) throw new Error(d.error || '');
     render(d);
   }).catch(function () {
-    if (!lastData) document.getElementById('menu').innerHTML = '<div class="msg">' + (lang === 'en' ? 'The menu can\'t be loaded right now. Please try again or ask our staff.' : '菜單暫時無法載入，請稍後再試或洽櫃檯。') + '</div>';
+    if (!lastData) document.getElementById('menu').innerHTML = '<div class="msg">' + T[lang].error + '</div>';
   });
 }
 setLang(lang);
