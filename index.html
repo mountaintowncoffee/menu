@@ -2,6 +2,8 @@
 <!--
  ===== 版本紀錄（最新在最上面）=====
  檔名：index.html（客人菜單）　｜　放在 GitHub Pages：menu　｜　後端：Supabase 雲端小程式 menu
+ 2026-12-15-01  05:40  中英文分開：右上角「中文／EN」切換（第一次依手機語言、之後記住客人的選擇）。中文版只顯示中文、英文版只顯示英文
+                       （分類、品名、說明、規則、酒精警語；熱／冰→Hot／Iced、豆子規格→beans）。英文欄位空白時英文版顯示中文。
  2026-12-05-02  03:35  店內規則字由 9 改為 10。
  2026-12-05-01  01:25  套用新設計（負責人在設計畫布「貓燙黎明菜單｜設計方向」A3 說明卡定稿）：紅褐礦物塗料底紋（無縫）、
                        黎明貓 logo＋Mountaintown Coffee Roasters／貓燙咖啡、品項說明卡（No. 編號、中英說明、價格）、
@@ -56,11 +58,20 @@
   .desc { font-size:13px; color:var(--sub); line-height:1.7; }
   .endesc { font-family:'Cormorant Garamond', serif; font-style:italic; font-size:14px; color:var(--en); }
   .price { margin-top:6px; padding-top:8px; border-top:1px solid rgba(142,69,38,.35); font-family:'Cormorant Garamond', serif; font-size:16.5px; text-align:right; letter-spacing:.04em; }
+  .langs { position:absolute; top:14px; right:16px; display:flex; border:1px solid rgba(43,41,38,.45); border-radius:999px; overflow:hidden; background:var(--card); }
+  .langs button { font:inherit; font-size:12px; letter-spacing:.08em; border:0; background:transparent; color:var(--ink); padding:6px 12px; min-height:32px; cursor:pointer; }
+  .langs button.on { background:var(--rust); color:#F6EEE4; font-weight:600; }
+  .wrap { position:relative; }
+  html[lang=en] article h3 { font-family:'Cormorant Garamond', serif; font-size:19px; font-weight:700; letter-spacing:.02em; }
+  html[lang=en] .desc { font-family:'Cormorant Garamond', serif; font-size:15px; }
+  html[lang=en] .cat-h h2, html[lang=en] nav { font-family:'Cormorant Garamond', serif; letter-spacing:.14em; }
+  html[lang=en] .rules, html[lang=en] .notice { font-family:'Cormorant Garamond', serif; font-size:13px; line-height:1.7; letter-spacing:.02em; }
   .msg { text-align:center; padding:60px 24px; font-size:14px; color:var(--sub); }
 </style>
 </head>
 <body>
 <div class="wrap">
+  <div class="langs" role="group" aria-label="語言 Language"><button data-l="zh">中文</button><button data-l="en">EN</button></div>
   <header>
     <img src="assets/logo-cat.svg" alt="貓燙黎明">
     <h1>Mountaintown Coffee Roasters</h1>
@@ -76,27 +87,53 @@ var API = 'https://bgzmfkcxnlrdtbwgjcpv.supabase.co/functions/v1/menu';
 var lastKey = '';
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function zhDesc(s) { return String(s || '').replace(/\s*\/\s*/g, '・'); }
+// ---------- 語言：第一次依手機語言，之後記住客人的選擇 ----------
+var LKEY = 'mt_menu_lang', lang = 'zh', lastData = null;
+try { lang = localStorage.getItem(LKEY) || ''; } catch (e) {}
+if (lang !== 'zh' && lang !== 'en') lang = /^zh/i.test(navigator.language || '') ? 'zh' : 'en';
+function setLang(l) {
+  lang = l; try { localStorage.setItem(LKEY, l); } catch (e) {}
+  document.documentElement.lang = l === 'en' ? 'en' : 'zh-Hant';
+  document.title = l === 'en' ? 'Mountaintown Liming | Menu' : '貓燙黎明｜菜單';
+  [].forEach.call(document.querySelectorAll('.langs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-l') === l); b.setAttribute('aria-pressed', b.getAttribute('data-l') === l); });
+  if (lastData) { lastKey = ''; render(lastData); }
+  else document.getElementById('menu').innerHTML = '<div class="msg">' + (l === 'en' ? 'Loading menu…' : '菜單載入中…') + '</div>';
+}
+[].forEach.call(document.querySelectorAll('.langs button'), function (b) { b.onclick = function () { setLang(b.getAttribute('data-l')); }; });
+// 規格的英文（熱、冰、100g 豆、濾掛 10 包…）
+function vName(n) {
+  if (lang !== 'en') return n;
+  if (n === '熱') return 'Hot';
+  if (n === '冰') return 'Iced';
+  var m = /^(\d+)\s*g\s*豆$/.exec(n); if (m) return m[1] + 'g beans';
+  m = /^濾掛\s*(\d+)\s*包$/.exec(n); if (m) return 'Drip bags ×' + m[1];
+  return n;
+}
 function priceText(vs) {
-  return (vs || []).map(function (v) { return v.name === '單一' ? String(v.price) : v.name + ' ' + v.price; }).join('　');
+  return (vs || []).map(function (v) { return v.name === '單一' ? String(v.price) : vName(v.name) + ' ' + v.price; }).join('　');
 }
 function render(d) {
-  var key = JSON.stringify(d.categories) + JSON.stringify(d.settings);
+  lastData = d;
+  var key = lang + JSON.stringify(d.categories) + JSON.stringify(d.settings);
   if (key === lastKey) return; lastKey = key;
-  var rules = (d.settings && d.settings.rules || '').split('\n').filter(function (x) { return x.trim(); });
+  var en = lang === 'en', st = d.settings || {};
+  var rules = ((en && st.rules_en) || st.rules || '').split('\n').filter(function (x) { return x.trim(); });
   document.getElementById('rules').innerHTML = rules.map(esc).join('<br>');
   var cats = (d.categories || []).filter(function (c) { return c.items && c.items.length; });
-  document.getElementById('nav').innerHTML = cats.map(function (c, i) { return '<a href="#c' + (i + 1) + '"' + (i === 0 ? ' class="on"' : '') + '>' + esc(c.name_zh) + '</a>'; }).join('');
+  var cname = function (c) { return en ? (c.name_en || c.name_zh) : c.name_zh; };
+  document.getElementById('nav').setAttribute('aria-label', en ? 'Categories' : '分類');
+  document.getElementById('nav').innerHTML = cats.map(function (c, i) { return '<a href="#c' + (i + 1) + '"' + (i === 0 ? ' class="on"' : '') + '>' + esc(cname(c)) + '</a>'; }).join('');
   var n = 0;
   document.getElementById('menu').innerHTML = cats.map(function (c, i) {
-    return '<section id="c' + (i + 1) + '"><div class="cat-h' + (c.notice ? ' has-notice' : '') + '"><i></i><h2>' + esc(c.name_zh) + '</h2><i></i></div>' +
-      (c.notice ? '<p class="notice">' + esc(c.notice) + '</p>' : '') +
+    var notice = en ? (c.notice_en || c.notice) : c.notice;
+    return '<section id="c' + (i + 1) + '"><div class="cat-h' + (notice ? ' has-notice' : '') + '"><i></i><h2>' + esc(cname(c)) + '</h2><i></i></div>' +
+      (notice ? '<p class="notice">' + esc(notice) + '</p>' : '') +
       '<div class="cards">' + c.items.map(function (it) {
         n++;
-        var en = [it.name_en, it.desc_en].filter(Boolean).join(' — ');
+        var name = en ? (it.name_en || it.name_zh) : it.name_zh, desc = en ? it.desc_en : it.desc_zh;
         return '<article' + (it.sold_out ? ' class="out"' : '') + '><div class="top"><span class="no">No. ' + (n < 10 ? '0' : '') + n + '</span>' +
-          (it.sold_out ? '<span class="sold">SOLD OUT</span>' : '') + '</div><h3>' + esc(it.name_zh) + '</h3>' +
-          (it.desc_zh ? '<div class="desc">' + esc(zhDesc(it.desc_zh)) + '</div>' : '') +
-          (en ? '<div class="endesc">' + esc(en) + '</div>' : '') +
+          (it.sold_out ? '<span class="sold">SOLD OUT</span>' : '') + '</div><h3>' + esc(name) + '</h3>' +
+          (desc ? '<div class="desc">' + esc(zhDesc(desc)) + '</div>' : '') +
           '<div class="price">' + esc(priceText(it.variants)) + '</div></article>';
       }).join('') + '</div></section>';
   }).join('');
@@ -123,9 +160,10 @@ function load() {
     if (!d.ok) throw new Error(d.error || '');
     render(d);
   }).catch(function () {
-    if (!lastKey) document.getElementById('menu').innerHTML = '<div class="msg">菜單暫時無法載入，請稍後再試或洽櫃檯。</div>';
+    if (!lastData) document.getElementById('menu').innerHTML = '<div class="msg">' + (lang === 'en' ? 'The menu can\'t be loaded right now. Please try again or ask our staff.' : '菜單暫時無法載入，請稍後再試或洽櫃檯。') + '</div>';
   });
 }
+setLang(lang);
 load();
 setInterval(function () { if (!document.hidden) load(); }, 30000);
 document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
