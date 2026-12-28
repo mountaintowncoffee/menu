@@ -2,6 +2,7 @@
 <!--
  ===== 版本紀錄（最新在最上面）=====
  檔名：index.html（客人菜單）　｜　放在 GitHub Pages：menu　｜　後端：Supabase 雲端小程式 menu
+ 2026-12-29-01  負責人 12/29「可以寫」：logo 下方加「會員登入／加入會員」，連到 member.html。資料庫設定 member_open＝on 才會出現（換掉 iCHEF 那天打開）。
  2026-12-15-02  日文、韓文：右上角改成「中文／EN／日本語／한국어」。日韓的品名、說明、分類、警語、店規由後台自動翻譯（中文改過、還沒翻好前先顯示英文）；
                        熱／冰→ホット／アイス、핫／아이스；豆子規格、濾掛也翻；載入中、錯誤訊息四種語言；日韓字型 Noto Serif JP／KR。
  2026-12-15-01  05:40  中英文分開：右上角「中文／EN」切換（第一次依手機語言、之後記住客人的選擇）。中文版只顯示中文、英文版只顯示英文
@@ -36,6 +37,7 @@
   header img { width:96px; height:96px; }
   header h1 { margin:-8px 0 0; font-size:14px; font-weight:700; letter-spacing:.24em; font-family:'Cormorant Garamond', serif; }
   .brand-zh { margin-top:-6px; font-size:12px; letter-spacing:.3em; }
+  .member { color:var(--ink); font-size:14px; letter-spacing:.08em; border:1px solid var(--rust); border-radius:4px; min-height:44px; padding:0 22px; display:flex; align-items:center; text-decoration:none; background:var(--card); } .member[hidden] { display:none; }
   .bar { width:44px; height:2px; background:var(--rust); }
   .rules { font-size:10px; line-height:2; color:#2F2620; letter-spacing:.05em; }
   nav { position:sticky; top:0; z-index:5; display:flex; gap:8px; padding:12px 20px; background:var(--card);
@@ -85,6 +87,7 @@
     <img src="assets/logo-cat.svg" alt="貓燙黎明">
     <h1>Mountaintown Coffee Roasters</h1>
     <div class="brand-zh">貓燙咖啡</div>
+    <a class="member" id="member" href="member.html" hidden></a>
     <div class="bar"></div>
     <div class="rules" id="rules"></div>
   </header>
@@ -99,10 +102,10 @@ function zhDesc(s) { return String(s || '').replace(/\s*\/\s*/g, '・'); }
 // ---------- 語言：第一次依手機語言，之後記住客人的選擇 ----------
 var LKEY = 'mt_menu_lang', lang = 'zh', lastData = null, LANGS = ['zh', 'en', 'ja', 'ko'];
 var T = {
-  zh: { html: 'zh-Hant', title: '貓燙黎明｜菜單', loading: '菜單載入中…', error: '菜單暫時無法載入，請稍後再試或洽櫃檯。', nav: '分類' },
-  en: { html: 'en', title: 'Mountaintown Liming | Menu', loading: 'Loading menu…', error: 'The menu can\'t be loaded right now. Please try again or ask our staff.', nav: 'Categories' },
-  ja: { html: 'ja', title: 'Mountaintown Liming｜メニュー', loading: 'メニューを読み込み中…', error: 'メニューを読み込めませんでした。しばらくしてから再度お試しいただくか、スタッフにお声がけください。', nav: 'カテゴリー' },
-  ko: { html: 'ko', title: 'Mountaintown Liming | 메뉴', loading: '메뉴를 불러오는 중…', error: '지금은 메뉴를 불러올 수 없습니다. 잠시 후 다시 시도하시거나 직원에게 문의해 주세요.', nav: '카테고리' }
+  zh: { html: 'zh-Hant', title: '貓燙黎明｜菜單', loading: '菜單載入中…', error: '菜單暫時無法載入，請稍後再試或洽櫃檯。', nav: '分類', member: '會員登入／加入會員' },
+  en: { html: 'en', title: 'Mountaintown Liming | Menu', loading: 'Loading menu…', error: 'The menu can\'t be loaded right now. Please try again or ask our staff.', nav: 'Categories', member: 'Member login / Join' },
+  ja: { html: 'ja', title: 'Mountaintown Liming｜メニュー', loading: 'メニューを読み込み中…', error: 'メニューを読み込めませんでした。しばらくしてから再度お試しいただくか、スタッフにお声がけください。', nav: 'カテゴリー', member: '会員ログイン／新規登録' },
+  ko: { html: 'ko', title: 'Mountaintown Liming | 메뉴', loading: '메뉴를 불러오는 중…', error: '지금은 메뉴를 불러올 수 없습니다. 잠시 후 다시 시도하시거나 직원에게 문의해 주세요.', nav: '카테고리', member: '회원 로그인 / 가입' }
 };
 try { lang = localStorage.getItem(LKEY) || ''; } catch (e) {}
 if (LANGS.indexOf(lang) < 0) {
@@ -144,6 +147,7 @@ function render(d) {
   var st = d.settings || {};
   var rules = String(pick({ tr: d.tr_settings }, 'rules', st.rules, st.rules_en) || '').split('\n').filter(function (x) { return x.trim(); });
   document.getElementById('rules').innerHTML = rules.map(esc).join('<br>');
+  document.getElementById('member').hidden = st.member_open !== 'on'; document.getElementById('member').textContent = T[lang].member;
   var cats = (d.categories || []).filter(function (c) { return c.items && c.items.length; });
   var cname = function (c) { return pick(c, 'name', c.name_zh, c.name_en); };
   document.getElementById('nav').setAttribute('aria-label', T[lang].nav);

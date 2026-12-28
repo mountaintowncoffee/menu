@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<!--
+ ===== 版本紀錄（最新在最上面）=====
+ 檔名：member.html（客人的會員中心）　｜　放在 GitHub Pages：menu　｜　後端：Supabase 雲端小程式 member
+ 2026-12-29-01  新建（負責人 12/29「可以寫」，照預覽）：Google／LINE 登入 → 填名字和手機 → 新號碼直接加入；已經有會員資料的號碼顯示 4 位數字，到櫃檯確認一次
+                → 會員卡：儲值餘額、優惠券張數、累積消費、儲值紀錄、使用紀錄（依日期、逐項寫品名，看得到哪一杯用券）。只能看，不能動到錢。
+                菜單上的入口由資料庫的設定 member_open 打開，換掉 iCHEF 那天才開。LINE 登入要等 LIFF 編號設定好才會出現。
+ 時間為 Claude 交付檔案的台灣時間。
+ ====================================
+ 這個檔案是公開的：不放任何會員資料；資料要登入後才由後端提供，而且只有自己的。
+-->
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>貓燙黎明｜會員中心</title>
+<meta name="theme-color" content="#B2947D">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;700&family=Noto+Serif+TC:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { color-scheme:light; --ink:#2B2926; --sub:#3A3029; --rust:#8E4526; --card:#F6EEE4; --line:rgba(142,69,38,.35); }
+  * { box-sizing:border-box; min-width:0; }
+  [hidden] { display:none !important; }
+  html { background:#B2947D url(assets/wall.webp) 0 0/512px 512px repeat; }
+  body { margin:0; color:var(--ink); font:16px/1.65 'Noto Serif TC', serif; -webkit-text-size-adjust:100%; }
+  .wrap { max-width:460px; margin:0 auto; padding:18px 20px 64px; }
+  .top { display:flex; justify-content:space-between; min-height:44px; } .top a, .top button { color:var(--ink); font-size:14px; min-height:44px; display:flex; align-items:center; background:none; border:0; padding:0 4px; font-weight:400; text-decoration:underline; text-underline-offset:4px; }
+  header { display:grid; justify-items:center; text-align:center; gap:2px; margin-bottom:24px; }
+  header img { width:84px; height:84px; } header b { font:700 15px 'Cormorant Garamond', serif; letter-spacing:.14em; }
+  h1 { font-size:24px; line-height:1.3; margin:0 0 6px; text-align:center; } h2 { font-size:17px; margin:0; }
+  p { margin:0 0 18px; text-align:center; color:var(--sub); } .small { font-size:14px; }
+  button, input { font:inherit; }
+  button, .btn { cursor:pointer; min-height:50px; border-radius:4px; border:1px solid var(--rust); background:var(--rust); color:#F6EEE4; font-weight:600; padding:8px 18px; width:100%; margin-bottom:12px; display:flex; align-items:center; justify-content:center; text-decoration:none; text-align:center; }
+  .top button { width:auto; margin:0; } button:disabled { opacity:.55; } .plain { background:transparent; color:var(--ink); border-color:var(--ink); font-weight:400; } .line { background:#06C755; border-color:#06C755; color:#06240f; }
+  button:focus-visible, input:focus-visible, a:focus-visible { outline:3px solid #5E2A12; outline-offset:2px; }
+  .google { display:flex; justify-content:center; min-height:44px; margin-bottom:16px; }
+  .box { background:var(--card); padding:20px 18px; margin-bottom:12px; } .box p { text-align:left; margin:6px 0 0; font-size:15px; }
+  label { display:block; font-weight:600; margin:14px 0 6px; } label:first-child { margin-top:0; }
+  input { width:100%; min-height:50px; font-size:20px; padding:6px 12px; border:1px solid #6E5544; border-radius:4px; background:#fff; color:var(--ink); }
+  .err { color:#9B1C1C !important; font-weight:600; min-height:1.65em; }
+  .code { font:700 68px/1.1 'Cormorant Garamond', serif; letter-spacing:.14em; text-align:center; color:var(--rust); margin:8px 0; padding-left:.14em; }
+  .row { display:flex; justify-content:space-between; align-items:baseline; gap:12px; } .row > :last-child { white-space:nowrap; }
+  .bal { font:700 60px/1.1 'Cormorant Garamond', serif; color:var(--rust); }
+  .tix { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:8px; margin-top:12px; } .tix span { background:var(--rust); color:#F6EEE4; text-align:center; padding:12px 0; font:700 22px 'Cormorant Garamond', serif; border-radius:3px; }
+  .day { border-top:1px solid var(--line); margin-top:10px; padding-top:10px; font-size:15px; } .day .row + .row { margin-top:4px; } .day small { display:block; font-size:13px; color:#5B4A3E; }
+  .tk { background:var(--rust); color:#F6EEE4; font-size:13px; padding:1px 8px; border-radius:3px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a href="./">‹ 回菜單</a><button id="out" hidden>登出</button></div>
+  <header><img src="assets/logo-cat.svg" alt="貓燙黎明"><b>Mountaintown Coffee Roasters</b></header>
+  <main id="view" aria-live="polite"><p>載入中…</p></main>
+</div>
+<script>
+var API = 'https://bgzmfkcxnlrdtbwgjcpv.supabase.co/functions/v1/member';
+var GOOGLE_CLIENT_ID = '479412038832-hfvqc7fcoi1l1lgmm2ibb8haiqji9gie.apps.googleusercontent.com';
+var TKEY = 'mt_member', LKEY = 'mt_member_line', token = null, liffId = null, timer = null, last = null, UA = navigator.userAgent;
+var IN_LINE = / Line\//i.test(UA), IN_APP = IN_LINE || /FBAN|FBAV|FB_IAB|Instagram|Threads|MicroMessenger/i.test(UA);
+function $(i) { return document.getElementById(i); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+function money(n) { return '$' + Number(n || 0).toLocaleString('en-US'); }
+function keep(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+function kept(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function api(action, more) {
+  var b = { action: action, token: token }; for (var k in more) b[k] = more[k];
+  return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(b) }).then(function (r) { return r.json(); }, function () { throw new Error('網路不通，請檢查後再試一次'); })
+    .then(function (r) { if (r.code === 'LOGIN') { token = null; keep(TKEY, null); vLogin(); throw new Error('請重新登入'); } if (r.token) { token = r.token; keep(TKEY, token); } if (r.error) throw new Error(r.error); return r; });
+}
+function script(src) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { no(new Error('登入程式沒有載入，請檢查網路')); }; document.head.appendChild(s); }); }
+function view(h) { clearTimeout(timer); $('view').innerHTML = h; $('out').hidden = !token; }
+function err(t) { if ($('err')) $('err').textContent = t || ''; }
+
+// ---------- 登入 ----------
+function vLogin(msg) {
+  view('<h1>會員中心</h1><p>登入或加入會員，都按下面的按鈕</p>' + (liffId ? '<button class="line" id="line">用 LINE 登入</button>' : '') +
+    (!IN_APP ? '<div class="google" id="gbtn"></div>' : IN_LINE ? '<a class="btn plain" href="member.html?openExternalBrowser=1">用 Google 登入（會改用手機瀏覽器打開）</a>' : liffId ? '' : '<div class="box"><p style="margin:0">這個 App 裡面不能用 Google 登入。請按右上角的選單，選「用瀏覽器打開」。</p></div>') +
+    '<p class="err" id="err" role="alert">' + esc(msg) + '</p><p class="small">不登入也可以儲值和使用餘額，到櫃檯報手機號碼就好。</p>');
+  if ($('line')) $('line').onclick = function () { keep(LKEY, '1'); err('LINE 登入中…'); lineGo(); };
+  if ($('gbtn')) script('https://accounts.google.com/gsi/client').then(function () {
+    if (!$('gbtn')) return;
+    google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: function (r) { enter('google', r.credential); } });
+    google.accounts.id.renderButton($('gbtn'), { theme: 'outline', size: 'large', text: 'continue_with', locale: 'zh_TW', width: 300 });
+  }).catch(function (e) { err(e.message); });
+}
+function enter(provider, idToken) { err('登入中…'); return api('login', { provider: provider, idToken: idToken }).then(draw).catch(function (e) { if ($('err')) err(e.message); else vLogin(e.message); }); }
+function lineGo() {
+  return (window.liff ? Promise.resolve() : script('https://static.line-scdn.net/liff/edge/2/sdk.js')).then(function () { return liff.init({ liffId: liffId }); }).then(function () {
+    var d = liff.isLoggedIn() && liff.getDecodedIDToken();
+    if (!d || d.exp * 1000 < Date.now() + 30000) { if (liff.isLoggedIn()) liff.logout(); liff.login({ redirectUri: location.origin + location.pathname }); return; }
+    keep(LKEY, null); return enter('line', liff.getIDToken());
+  }).catch(function () { keep(LKEY, null); vLogin('LINE 登入沒有成功，請再試一次'); });
+}
+
+// ---------- 填手機、等櫃檯確認 ----------
+function draw(r) { last = r.me; ({ phone: vPhone, wait: vWait, card: vCard })[r.me.state](r.me); }
+function vPhone(m) {
+  view('<h1>加入或綁定會員</h1><p>已用 ' + (m.via === 'line' ? 'LINE' : 'Google') + ' 登入</p><form class="box" id="f"><label for="nm">名字</label><input id="nm" maxlength="20" autocomplete="name" required><label for="tel">手機號碼</label><input id="tel" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="16" placeholder="09xx-xxx-xxx" required>' +
+    '<p class="err" id="err" role="alert"></p><button id="go" style="margin:8px 0 0">完成</button></form><p class="small">名字和手機號碼只用來管理會員、儲值和消費紀錄。想修改或刪除，請洽櫃檯。</p>');
+  $('f').onsubmit = function (e) {
+    e.preventDefault(); var t = $('tel').value.replace(/\D/g, '').replace(/^8869/, '09'), n = $('nm').value.trim();
+    if (!n) return err('請輸入名字'); if (!/^09\d{8}$/.test(t)) return err('請輸入 09 開頭的 10 位數手機號碼');
+    $('go').disabled = true; err('');
+    api('join', { phone: t, name: n }).then(draw).catch(function (x) { if ($('go')) $('go').disabled = false; err(x.message); });
+  };
+}
+function vWait(m) {
+  var end = Date.now() + m.secs * 1000;
+  view('<h1>請到櫃檯確認</h1><p>這支號碼已經是會員。<br>把下面的數字給店員看，只要確認這一次。</p><div class="box"><div class="code">' + esc(m.code) + '</div><p style="text-align:center" id="left"></p></div><p class="err" id="err" role="alert"></p><button class="plain" id="back">號碼打錯了，重新填</button>');
+  $('back').onclick = function () { api('cancel').then(draw).catch(function (e) { err(e.message); }); };
+  var n = 0; (function tick() {
+    if (!$('left')) return; var s = Math.max(0, Math.ceil((end - Date.now()) / 1000)); $('left').textContent = '還有 ' + Math.floor(s / 60) + ' 分 ' + String(s % 60).padStart(2, '0') + ' 秒';
+    if (s && (n++ % 4 || document.hidden)) { timer = setTimeout(tick, 1000); return; }
+    api('me').then(function (r) { if (!$('left')) return; if (r.me.state === 'wait') timer = setTimeout(tick, 1000); else draw(r); }).catch(function () { if ($('left')) timer = setTimeout(tick, 3000); });
+  })();
+}
+
+// ---------- 會員卡 ----------
+function day(d) { return String(d).slice(0, 10).replace(/-/g, '/'); }
+function twDay(t) { return new Date(new Date(t).getTime() + 288e5).toISOString().slice(0, 10); }
+var HOW = { stored_value: '扣儲值', cash: '現金', card: '信用卡', linepay: 'LINE Pay' };
+function lineRows(l) {   // 一份一份分開寫，看得出哪一杯用券
+  var v = [l.variant === '單一' ? '' : l.variant].concat(l.opts).filter(Boolean).join('、'), nm = esc(l.name) + (v ? '（' + esc(v) + '）' : ''), n = l.qty - l.cq, out = '';
+  if (l.cq) { var more = l.unit * l.cq - l.off; out += '<div class="row"><span>' + nm + (l.cq > 1 ? ' ×' + l.cq : '') + '</span><span>' + (more ? '＋' + money(more) + '　' : '') + '<span class="tk">用券 ' + l.cq + ' 張</span></span></div>'; }
+  if (n) out += '<div class="row"><span>' + nm + (n > 1 ? ' ×' + n : '') + '</span><span>' + money(l.unit * n) + '</span></div>';
+  return out;
+}
+function vCard(m) {
+  var days = []; m.uses.forEach(function (u) { var d = days[days.length - 1]; if (!d || d.date !== u.date) days.push(d = { date: u.date, list: [] }); d.list.push(u); });
+  view('<h1>' + esc(m.name || '會員') + '</h1><p>手機末三碼 ' + esc(m.tail) + '</p>' +
+    '<div class="box"><h2>儲值餘額</h2><div class="bal">' + money(m.balance) + '</div><p>' + (m.floor3 ? '可使用三樓座位' : '在櫃檯單次儲值滿 $2,000，送 4 張 $200 飲料券。儲值會員可以使用三樓座位。') + '</p></div>' +
+    (m.coupons || m.topups.length ? '<div class="box"><div class="row"><h2>$200 飲料優惠券</h2><b>剩 ' + m.coupons + ' 張</b></div>' + (m.coupons ? '<div class="tix" aria-hidden="true">' + Array(Math.min(m.coupons, 8) + 1).join('<span>$200</span>') + '</div>' : '') + '</div>' : '') +
+    '<div class="box"><div class="row"><h2>累積消費</h2><b>' + money(m.spent) + '</b></div><p>點餐時報手機號碼，消費就會記在這裡。</p></div>' +
+    '<div class="box"><h2>儲值紀錄</h2>' + (m.topups.map(function (t) { return '<div class="day row"><span>' + (t.import ? '從舊系統轉入' : '儲值') + (t.coupons ? '，' + (t.import ? '' : '送') + '優惠券 ' + t.coupons + ' 張' : '') + '<small>' + day(twDay(t.at)) + '</small></span><b>+' + money(t.amount) + '</b></div>'; }).join('') || '<p>還沒有儲值過。</p>') + '</div>' +
+    '<div class="box"><h2>使用紀錄</h2>' + (days.map(function (d) {
+      return '<div class="day"><b>' + day(d.date) + '</b>' + d.list.map(function (u) {
+        var p = Object.keys(HOW).filter(function (k) { return u.pays[k]; }).map(function (k) { return HOW[k] + ' ' + money(u.pays[k]); }).join('，');
+        return u.lines.map(lineRows).join('') + (p || u.refunded || u.coupons_back ? '<small style="text-align:right">' + [esc(p), u.refunded ? '已退 ' + money(u.refunded) : '', u.coupons_back ? '還券 ' + u.coupons_back + ' 張' : ''].filter(Boolean).join('，') + '</small>' : '');
+      }).join('') + '</div>';
+    }).join('') || '<p>還沒有消費紀錄。</p>') + '</div>' +
+    '<p class="small">使用餘額時，到櫃檯報手機號碼。<br>換手機號碼請洽櫃檯。</p>');
+}
+$('out').onclick = function () { api('logout').catch(function () {}).then(function () { token = null; last = null; keep(TKEY, null); try { if (window.google) google.accounts.id.disableAutoSelect(); if (window.liff && liff.isLoggedIn()) liff.logout(); } catch (e) {} vLogin(); }); };
+// 切回來就更新餘額
+document.addEventListener('visibilitychange', function () { if (!document.hidden && token && last && last.state === 'card') api('me').then(draw).catch(function () {}); });
+token = kept(TKEY);
+(token ? api('me').then(draw).catch(function (e) { if (token) { view('<p class="err" role="alert">' + esc(e.message) + '</p><button id="re">再試一次</button>'); $('re').onclick = function () { location.reload(); }; } else return start(); }) : start());
+function start() { return api('config').then(function (r) { liffId = r.liff; }).catch(function () {}).then(function () { if (liffId && kept(LKEY)) { view('<p>LINE 登入中…</p>'); return lineGo(); } vLogin(); }); }
+</script>
+</body>
+</html>
