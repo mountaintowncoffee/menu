@@ -2,6 +2,7 @@
 <!--
  ===== 版本紀錄（最新在最上面）=====
  檔名：member.html（客人的會員中心）　｜　放在 GitHub Pages：menu　｜　後端：Supabase 雲端小程式 member
+ 2026-12-30-01  會員卡加「開啟 LINE 通知」（儲值成功、取消儲值時由官方帳號傳訊息；可以關閉）。打開 LINE 登入（負責人 12/30「可以寫」）
  2026-12-29-01  新建（負責人 12/29「可以寫」，照預覽）：Google／LINE 登入 → 填名字和手機 → 新號碼直接加入；已經有會員資料的號碼顯示 4 位數字，到櫃檯確認一次
                 → 會員卡：儲值餘額、優惠券張數、累積消費、儲值紀錄、使用紀錄（依日期、逐項寫品名，看得到哪一杯用券）。只能看，不能動到錢。
                 菜單上的入口由資料庫的設定 member_open 打開，換掉 iCHEF 那天才開。LINE 登入要等 LIFF 編號設定好才會出現。
@@ -133,6 +134,7 @@ function vCard(m) {
   view('<h1>' + esc(m.name || '會員') + '</h1><p>手機末三碼 ' + esc(m.tail) + '</p>' +
     '<div class="box"><h2>儲值餘額</h2><div class="bal">' + money(m.balance) + '</div><p>' + (m.floor3 ? '可使用三樓座位' : '在櫃檯單次儲值滿 $2,000，送 4 張 $200 飲料券。儲值會員可以使用三樓座位。') + '</p></div>' +
     (m.coupons || m.topups.length ? '<div class="box"><div class="row"><h2>$200 飲料優惠券</h2><b>剩 ' + m.coupons + ' 張</b></div>' + (m.coupons ? '<div class="tix" aria-hidden="true">' + Array(Math.min(m.coupons, 8) + 1).join('<span>$200</span>') + '</div>' : '') + '</div>' : '') +
+    (m.notify == null ? '' : '<div class="box" id="nt"><div class="row"><h2>LINE 儲值通知</h2><b>' + (m.notify ? '已開啟' : '未開啟') + '</b></div><p>' + (m.notify ? '儲值或取消儲值時，官方帳號「Mountaintown Coffee」會傳訊息給您。' : '儲值或取消儲值時，由官方帳號「Mountaintown Coffee」傳訊息給您。按下按鈕後會開啟 LINE，請直接傳送已填好的文字。') + '</p><p class="err" id="err" role="alert"></p><button class="' + (m.notify ? 'plain' : 'line') + '" id="ntb" style="margin:0">' + (m.notify ? '關閉通知' : '開啟 LINE 通知') + '</button></div>') +
     '<div class="box"><div class="row"><h2>累積消費</h2><b>' + money(m.spent) + '</b></div><p>點餐時報手機號碼，消費就會記在這裡。</p></div>' +
     '<div class="box"><h2>儲值紀錄</h2>' + (m.topups.map(function (t) { return '<div class="day row"><span>' + (t.import ? '從舊系統轉入' : '儲值') + (t.coupons ? '，' + (t.import ? '' : '送') + '優惠券 ' + t.coupons + ' 張' : '') + '<small>' + day(twDay(t.at)) + '</small></span><b>+' + money(t.amount) + '</b></div>'; }).join('') || '<p>還沒有儲值過。</p>') + '</div>' +
     '<div class="box"><h2>使用紀錄</h2>' + (days.map(function (d) {
@@ -142,6 +144,25 @@ function vCard(m) {
       }).join('') + '</div>';
     }).join('') || '<p>還沒有消費紀錄。</p>') + '</div>' +
     '<p class="small">使用餘額時，到櫃檯報手機號碼。<br>換手機號碼請洽櫃檯。</p>');
+  if ($('ntb')) $('ntb').onclick = m.notify ? function () { $('ntb').disabled = true; api('lineOff').then(draw).catch(ntErr); } : ntOpen;
+}
+// ---------- LINE 通知：拿一次性代碼 → 打開官方帳號對話（文字已填好）→ 客人按傳送 → 回來自動變成已開啟 ----------
+var OA = '@mountaintowncoffee';
+function ntErr(e) { if ($('ntb')) $('ntb').disabled = false; err(e.message); }
+function ntOpen() {
+  $('ntb').disabled = true; err('');
+  api('lineCode').then(function (r) {
+    if (!$('nt')) return;
+    var url = 'https://line.me/R/oaMessage/' + encodeURIComponent(OA) + '/?' + encodeURIComponent('開啟儲值通知 ' + r.code), end = Date.now() + 30 * 60000;
+    $('nt').innerHTML = '<div class="row"><h2>LINE 儲值通知</h2><b>等待傳送</b></div><p>請在 LINE 直接傳送已填好的文字，再回到這個頁面。如果沒有自動開啟 LINE，請按下面的按鈕（需使用手機）。</p><p class="err" id="err" role="alert"></p><a class="btn line" id="nta" style="margin:0" href="' + esc(url) + '">開啟 LINE</a>';
+    (function tick() {
+      timer = setTimeout(function () {
+        if (!$('nta') || Date.now() > end) return; if (document.hidden) return tick();
+        api('me').then(function (x) { if ($('nta')) x.me.notify ? draw(x) : tick(); }).catch(function () { if ($('nta')) tick(); });
+      }, 3000);
+    })();
+    location.href = url;
+  }).catch(ntErr);
 }
 $('out').onclick = function () { api('logout').catch(function () {}).then(function () { token = null; last = null; keep(TKEY, null); try { if (window.google) google.accounts.id.disableAutoSelect(); if (window.liff && liff.isLoggedIn()) liff.logout(); } catch (e) {} vLogin(); }); };
 // 切回來就更新餘額
