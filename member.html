@@ -2,6 +2,8 @@
 <!--
  ===== 版本紀錄（最新在最上面）=====
  檔名：member.html（客人的會員中心）　｜　放在 GitHub Pages：menu　｜　後端：Supabase 雲端小程式 member
+ 2026-12-30-04  LINE 登入代碼 L1（負責人用 Safari 回報；Chrome 核心的瀏覽器實測正常）：跳去 LINE 前，把登入用的一次性暫存多留一份（這個分頁＋10 分鐘的 cookie），
+                回來時如果瀏覽器弄丟了就補回去；登入完就刪掉。失敗代碼加上原因（LINE 回傳的錯誤名稱、暫存在不在），不含個人資料。
  2026-12-30-03  負責人 12/30「可以開始寫」（用字修改清單）：畫面用字改正式，「儲值餘額」改稱「儲值點數」、「飲料券」改稱「優惠券」。沒有改做法。
  2026-12-30-02  修正 LINE 登入一直跳回登入畫面：LINE 沒有給「身分憑證」時，原本會當成沒登入、再跳一次，變成無限循環。
                 現在從 LINE 回來後最多處理一次，沒有身分憑證就改用通行證給後端向 LINE 查證；還是不行就停下來顯示原因代碼。
@@ -92,15 +94,32 @@ function vLogin(msg) {
 }
 function enter(provider, idToken, accessToken) { err('登入中…'); return api('login', { provider: provider, idToken: idToken, accessToken: accessToken }).then(draw).catch(function (e) { if ($('err')) err(e.message); else vLogin(e.message); }); }
 var BACK = /[?&](code|error)=/.test(location.search);   // 這次是不是剛從 LINE 登入畫面回來；是的話不再跳過去，避免一直循環
+// LINE 登入元件的一次性暫存：多留一份，回來時不見了才補回去
+function lineTmp() { return 'LIFF_STORE:' + liffId + ':loginTmp'; }
+function lineSave() {
+  var v = kept(lineTmp()); if (!v) return;
+  try { sessionStorage.setItem('mt_line_tmp', v); } catch (e) {}
+  document.cookie = 'mt_line_tmp=' + encodeURIComponent(v) + '; max-age=600; path=' + location.pathname + '; secure; samesite=lax';
+}
+function lineBackup() {   // 讀出備份並馬上刪掉
+  var v = null; try { v = sessionStorage.getItem('mt_line_tmp'); sessionStorage.removeItem('mt_line_tmp'); } catch (e) {}
+  var c = /(?:^|; )mt_line_tmp=([^;]*)/.exec(document.cookie); document.cookie = 'mt_line_tmp=; max-age=0; path=' + location.pathname + '; secure; samesite=lax';
+  return v || (c && decodeURIComponent(c[1]));
+}
 function lineGo() {
-  var back = BACK; BACK = false;
+  var back = BACK, had = '', q = new URLSearchParams(location.search); BACK = false;
+  if (back) {
+    var b = lineBackup(); had = kept(lineTmp()) ? 'A' : b ? 'B' : 'C';   // A 暫存還在、B 不見了用備份補、C 都沒有
+    if (had === 'B') keep(lineTmp(), b);
+    had += q.get('error') ? '-' + q.get('error').replace(/[^\w]/g, '').slice(0, 30) : q.get('code') ? '' : '0';
+  }
   function fail(c) { keep(LKEY, null); try { liff.logout(); } catch (e) {} vLogin('LINE 登入未完成，請重試（代碼 ' + c + '）'); }
   return (window.liff ? Promise.resolve() : script('https://static.line-scdn.net/liff/edge/2/sdk.js')).then(function () { return liff.init({ liffId: liffId }); }).then(function () {
     var on = liff.isLoggedIn(), d = on && liff.getDecodedIDToken(), fresh = d && d.exp * 1000 > Date.now() + 30000;
-    if (!back && !fresh) { if (on) liff.logout(); liff.login({ redirectUri: location.origin + location.pathname }); return; }
-    if (!on) return fail('L1');
+    if (!back && !fresh) { if (on) liff.logout(); liff.login({ redirectUri: location.origin + location.pathname }); lineSave(); return; }
+    if (!on) return fail('L1' + had);
     keep(LKEY, null); return enter('line', fresh ? liff.getIDToken() : '', fresh ? '' : liff.getAccessToken());
-  }).catch(function (e) { fail((e && e.code) || 'L2'); });
+  }).catch(function (e) { fail(((e && e.code) || 'L2') + (had && '-' + had)); });
 }
 
 // ---------- 填手機、等櫃檯確認 ----------
