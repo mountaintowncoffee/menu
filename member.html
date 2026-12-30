@@ -2,6 +2,8 @@
 <!--
  ===== 版本紀錄（最新在最上面）=====
  檔名：member.html（客人的會員中心）　｜　放在 GitHub Pages：menu　｜　後端：Supabase 雲端小程式 member
+ 2026-12-30-02  修正 LINE 登入一直跳回登入畫面：LINE 沒有給「身分憑證」時，原本會當成沒登入、再跳一次，變成無限循環。
+                現在從 LINE 回來後最多處理一次，沒有身分憑證就改用通行證給後端向 LINE 查證；還是不行就停下來顯示原因代碼。
  2026-12-30-01  會員卡加「開啟 LINE 通知」（儲值成功、取消儲值時由官方帳號傳訊息；可以關閉）。打開 LINE 登入（負責人 12/30「可以寫」）
  2026-12-29-01  新建（負責人 12/29「可以寫」，照預覽）：Google／LINE 登入 → 填名字和手機 → 新號碼直接加入；已經有會員資料的號碼顯示 4 位數字，到櫃檯確認一次
                 → 會員卡：儲值餘額、優惠券張數、累積消費、儲值紀錄、使用紀錄（依日期、逐項寫品名，看得到哪一杯用券）。只能看，不能動到錢。
@@ -87,13 +89,17 @@ function vLogin(msg) {
     google.accounts.id.renderButton($('gbtn'), { theme: 'outline', size: 'large', text: 'continue_with', locale: 'zh_TW', width: 300 });
   }).catch(function (e) { err(e.message); });
 }
-function enter(provider, idToken) { err('登入中…'); return api('login', { provider: provider, idToken: idToken }).then(draw).catch(function (e) { if ($('err')) err(e.message); else vLogin(e.message); }); }
+function enter(provider, idToken, accessToken) { err('登入中…'); return api('login', { provider: provider, idToken: idToken, accessToken: accessToken }).then(draw).catch(function (e) { if ($('err')) err(e.message); else vLogin(e.message); }); }
+var BACK = /[?&](code|error)=/.test(location.search);   // 這次是不是剛從 LINE 登入畫面回來；是的話不再跳過去，避免一直循環
 function lineGo() {
+  var back = BACK; BACK = false;
+  function fail(c) { keep(LKEY, null); try { liff.logout(); } catch (e) {} vLogin('LINE 登入沒有成功，請再試一次（代碼 ' + c + '）'); }
   return (window.liff ? Promise.resolve() : script('https://static.line-scdn.net/liff/edge/2/sdk.js')).then(function () { return liff.init({ liffId: liffId }); }).then(function () {
-    var d = liff.isLoggedIn() && liff.getDecodedIDToken();
-    if (!d || d.exp * 1000 < Date.now() + 30000) { if (liff.isLoggedIn()) liff.logout(); liff.login({ redirectUri: location.origin + location.pathname }); return; }
-    keep(LKEY, null); return enter('line', liff.getIDToken());
-  }).catch(function () { keep(LKEY, null); vLogin('LINE 登入沒有成功，請再試一次'); });
+    var on = liff.isLoggedIn(), d = on && liff.getDecodedIDToken(), fresh = d && d.exp * 1000 > Date.now() + 30000;
+    if (!back && !fresh) { if (on) liff.logout(); liff.login({ redirectUri: location.origin + location.pathname }); return; }
+    if (!on) return fail('L1');
+    keep(LKEY, null); return enter('line', fresh ? liff.getIDToken() : '', fresh ? '' : liff.getAccessToken());
+  }).catch(function (e) { fail((e && e.code) || 'L2'); });
 }
 
 // ---------- 填手機、等櫃檯確認 ----------
