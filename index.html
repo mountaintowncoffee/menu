@@ -2,6 +2,7 @@
 <!--
  ===== 版本紀錄（最新在最上面）=====
  檔名：index.html（客人菜單）　｜　放在 GitHub Pages：menu　｜　後端：Supabase 雲端小程式 menu
+ 2026-12-30-01  手機點餐（負責人 12/30「可以開始寫」）：載入 order.js；品項卡片加編號給它用。資料庫設定 phone_order_open＝on 之前，畫面和原本一樣。
  2026-12-29-01  負責人 12/29「可以寫」：logo 下方加「會員登入／加入會員」，連到 member.html。資料庫設定 member_open＝on 才會出現（換掉 iCHEF 那天打開）。
  2026-12-15-02  日文、韓文：右上角改成「中文／EN／日本語／한국어」。日韓的品名、說明、分類、警語、店規由後台自動翻譯（中文改過、還沒翻好前先顯示英文）；
                        熱／冰→ホット／アイス、핫／아이스；豆子規格、濾掛也翻；載入中、錯誤訊息四種語言；日韓字型 Noto Serif JP／KR。
@@ -160,13 +161,14 @@ function render(d) {
       '<div class="cards">' + c.items.map(function (it) {
         n++;
         var name = pick(it, 'name', it.name_zh, it.name_en), desc = lang === 'zh' ? it.desc_zh : pick(it, 'desc', '', it.desc_en);   // 外文版沒有說明就不顯示中文說明
-        return '<article' + (it.sold_out ? ' class="out"' : '') + '><div class="top"><span class="no">No. ' + (n < 10 ? '0' : '') + n + '</span>' +
+        return '<article data-i="' + esc(it.id) + '"' + (it.sold_out ? ' class="out"' : '') + '><div class="top"><span class="no">No. ' + (n < 10 ? '0' : '') + n + '</span>' +
           (it.sold_out ? '<span class="sold">SOLD OUT</span>' : '') + '</div><h3>' + esc(name) + '</h3>' +
           (desc ? '<div class="desc">' + esc(zhDesc(desc)) + '</div>' : '') +
           '<div class="price">' + esc(priceText(it.variants)) + '</div></article>';
       }).join('') + '</div></section>';
   }).join('');
   watch();
+  if (window.MTOrder) MTOrder();
 }
 var obs;
 function watch() {
@@ -197,5 +199,6 @@ load();
 setInterval(function () { if (!document.hidden) load(); }, 30000);
 document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
 </script>
+<script src="order.js?v=2026-12-30-01"></script>
 </body>
 </html>
