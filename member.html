@@ -2,6 +2,7 @@
 <!--
  ===== 版本紀錄（最新在最上面）=====
  檔名：member.html（客人的會員中心）　｜　放在 GitHub Pages：menu　｜　後端：Supabase 雲端小程式 member
+ 2026-12-31-02  修正：一打開就是登入狀態時，按「登出」後沒有 LINE 登入按鈕、Google 按鈕出現兩個。
  2026-12-31-01  LINE 登入代碼 L1A（Safari）：從 LINE 回來後「用一次性代碼換身分」原本由 LINE 元件在瀏覽器裡做，元件拿不到內容時不報錯、只當成沒登入。
                 改由後端 member 直接向 LINE 換，不再經過瀏覽器；失敗時後端會留下 LINE 的錯誤原因。
  2026-12-30-04  LINE 登入代碼 L1（負責人用 Safari 回報；Chrome 核心的瀏覽器實測正常）：跳去 LINE 前，把登入用的一次性暫存多留一份（這個分頁＋10 分鐘的 cookie），
@@ -76,7 +77,7 @@ function kept(k) { try { return localStorage.getItem(k); } catch (e) { return nu
 function api(action, more) {
   var b = { action: action, token: token }; for (var k in more) b[k] = more[k];
   return fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(b) }).then(function (r) { return r.json(); }, function () { throw new Error('網路連線異常，請確認後重試'); })
-    .then(function (r) { if (r.code === 'LOGIN') { token = null; keep(TKEY, null); vLogin(); throw new Error('請重新登入'); } if (r.token) { token = r.token; keep(TKEY, token); } if (r.error) throw new Error(r.error); return r; });
+    .then(function (r) { if (r.code === 'LOGIN') { token = null; keep(TKEY, null); start(); throw new Error('請重新登入'); } if (r.token) { token = r.token; keep(TKEY, token); } if (r.error) throw new Error(r.error); return r; });
 }
 function script(src) { return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { no(new Error('登入服務無法載入，請確認網路連線')); }; document.head.appendChild(s); }); }
 function view(h) { clearTimeout(timer); $('view').innerHTML = h; $('out').hidden = !token; }
@@ -89,7 +90,7 @@ function vLogin(msg) {
     '<p class="err" id="err" role="alert">' + esc(msg) + '</p><p class="small">未登入亦可於櫃檯提供手機號碼，使用儲值與點數折抵。</p>');
   if ($('line')) $('line').onclick = function () { keep(LKEY, '1'); err('LINE 登入中…'); lineGo(); };
   if ($('gbtn')) script('https://accounts.google.com/gsi/client').then(function () {
-    if (!$('gbtn')) return;
+    if (!$('gbtn') || $('gbtn').firstChild) return;
     google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: function (r) { enter('google', { idToken: r.credential }); } });
     google.accounts.id.renderButton($('gbtn'), { theme: 'outline', size: 'large', text: 'continue_with', locale: 'zh_TW', width: 300 });
   }).catch(function (e) { err(e.message); });
@@ -193,12 +194,12 @@ function ntOpen() {
     location.href = url;
   }).catch(ntErr);
 }
-$('out').onclick = function () { api('logout').catch(function () {}).then(function () { token = null; last = null; keep(TKEY, null); try { if (window.google) google.accounts.id.disableAutoSelect(); if (window.liff && liff.isLoggedIn()) liff.logout(); } catch (e) {} vLogin(); }); };
+$('out').onclick = function () { api('logout').catch(function () {}).then(function () { token = null; last = null; keep(TKEY, null); try { if (window.google) google.accounts.id.disableAutoSelect(); if (window.liff && liff.isLoggedIn()) liff.logout(); } catch (e) {} start(); }); };
 // 切回來就更新餘額
 document.addEventListener('visibilitychange', function () { if (!document.hidden && token && last && last.state === 'card') api('me').then(draw).catch(function () {}); });
 token = kept(TKEY);
-(token ? api('me').then(draw).catch(function (e) { if (token) { view('<p class="err" role="alert">' + esc(e.message) + '</p><button id="re">重試</button>'); $('re').onclick = function () { location.reload(); }; } else return start(); }) : start());
-function start() { return api('config').then(function (r) { liffId = r.liff; }).catch(function () {}).then(function () { if (liffId && kept(LKEY)) { view('<p>LINE 登入中…</p>'); return lineGo(); } vLogin(); }); }
+(token ? api('me').then(draw).catch(function (e) { if (token) { view('<p class="err" role="alert">' + esc(e.message) + '</p><button id="re">重試</button>'); $('re').onclick = function () { location.reload(); }; } }) : start());
+function start() { return (liffId ? Promise.resolve({ liff: liffId }) : api('config')).then(function (r) { liffId = r.liff; }).catch(function () {}).then(function () { if (liffId && kept(LKEY)) { view('<p>LINE 登入中…</p>'); return lineGo(); } vLogin(); }); }
 </script>
 </body>
 </html>
