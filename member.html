@@ -2,6 +2,7 @@
 <!--
  ===== 版本紀錄（最新在最上面）=====
  檔名：member.html（客人的會員中心）　｜　放在 GitHub Pages：menu　｜　後端：Supabase 雲端小程式 member
+ 2026-12-31-03  負責人 12/31 儲值新規則：說明改成首次 $3,000 起送 4 張；之後每次 $2,000 起送 4 張，每多 $1,000 加送 2 張；儲值過的會員也看得到。
  2026-12-31-02  修正：一打開就是登入狀態時，按「登出」後沒有 LINE 登入按鈕、Google 按鈕出現兩個。
  2026-12-31-01  LINE 登入代碼 L1A（Safari）：從 LINE 回來後「用一次性代碼換身分」原本由 LINE 元件在瀏覽器裡做，元件拿不到內容時不報錯、只當成沒登入。
                 改由後端 member 直接向 LINE 換，不再經過瀏覽器；失敗時後端會留下 LINE 的錯誤原因。
@@ -162,7 +163,7 @@ function lineRows(l) {   // 一份一份分開寫，看得出哪一杯用券
 function vCard(m) {
   var days = []; m.uses.forEach(function (u) { var d = days[days.length - 1]; if (!d || d.date !== u.date) days.push(d = { date: u.date, list: [] }); d.list.push(u); });
   view('<h1>' + esc(m.name || '會員') + '</h1><p>手機末三碼 ' + esc(m.tail) + '</p>' +
-    '<div class="box"><h2>儲值點數</h2><div class="bal">' + money(m.balance) + '</div><p>' + (m.floor3 ? '可使用三樓座位' : '於櫃檯單次儲值滿 $2,000，贈送 $200 優惠券 4 張。儲值會員可使用三樓座位。') + '</p></div>' +
+    '<div class="box"><h2>儲值點數</h2><div class="bal">' + money(m.balance) + '</div><p>' + (m.floor3 ? '可使用三樓座位。<br>' : '') + '於櫃檯' + (m.topped ? '每次儲值 $2,000 起，贈送 $200 優惠券 4 張，每多 $1,000 加送 2 張。' : '首次儲值 $3,000 起，贈送 $200 優惠券 4 張。') + (m.floor3 ? '' : '儲值會員可使用三樓座位。') + '</p></div>' +
     (m.coupons || m.topups.length ? '<div class="box"><div class="row"><h2>$200 優惠券</h2><b>剩 ' + m.coupons + ' 張</b></div>' + (m.coupons ? '<div class="tix" aria-hidden="true">' + Array(Math.min(m.coupons, 8) + 1).join('<span>$200</span>') + '</div>' : '') + '</div>' : '') +
     (m.notify == null ? '' : '<div class="box" id="nt"><div class="row"><h2>LINE 儲值通知</h2><b>' + (m.notify ? '已開啟' : '未開啟') + '</b></div><p>' + (m.notify ? '儲值或取消儲值時，官方帳號「Mountaintown Coffee」會傳訊息給您。' : '儲值或取消儲值時，由官方帳號「Mountaintown Coffee」傳訊息給您。按下按鈕後會開啟 LINE，請直接傳送已填好的文字。') + '</p><p class="err" id="err" role="alert"></p><button class="' + (m.notify ? 'plain' : 'line') + '" id="ntb" style="margin:0">' + (m.notify ? '關閉通知' : '開啟 LINE 通知') + '</button></div>') +
     '<div class="box"><div class="row"><h2>累積消費</h2><b>' + money(m.spent) + '</b></div><p>點餐時提供手機號碼，即可累積消費紀錄。</p></div>' +
